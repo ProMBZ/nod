@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, open, realpath, rm, stat, statfs } from 'node:fs/promises';
+import { link, lstat, open, realpath, rm, stat, statfs } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export const MINIMUM_COMPUTER_STORAGE_BYTES = 20 * 1024 ** 3;
+const LIMA_SOCKET_SUFFIX = 56;
 
 function isWithin(parent, child) {
   const path = relative(parent, child);
@@ -48,14 +49,17 @@ export async function assertComputerStoragePathSafe(
 
 async function bindSocket(path) {
   const server = createServer();
+  const linked = `${path}l`;
   try {
     await new Promise((accept, reject) => {
       server.once('error', reject);
       server.listen(path, accept);
     });
+    await link(path, linked);
   } finally {
     await new Promise((done) => server.close(done));
     await rm(path, { force: true }).catch(() => {});
+    await rm(linked, { force: true }).catch(() => {});
   }
 }
 
@@ -96,6 +100,7 @@ export async function validateComputerDirectory(
     statfsImpl = statfs,
     realpathImpl = realpath,
     socketImpl = bindSocket,
+    maxPathLength,
   } = {},
 ) {
   if (typeof value !== 'string' || !value.trim() || value.length > 4096 || !isAbsolute(value))
@@ -129,6 +134,11 @@ export async function validateComputerDirectory(
     throw new Error(
       `Nod cannot access "${directory}" inside Flatpak. Choose a folder under your home directory, /media, or /run/media.`,
     );
+  const longest = maxPathLength ?? (platform === 'darwin' ? 103 : 107) - LIMA_SOCKET_SUFFIX;
+  if (platform !== 'win32' && directory.length > longest)
+    throw new Error(
+      `Nod cannot use "${directory}": its path is too long for the private computer's sockets. Choose a folder whose path has at most ${longest} characters.`,
+    );
 
   const probe = join(directory, `.nod-storage-check-${randomUUID()}.tmp`);
   try {
@@ -150,7 +160,7 @@ export async function validateComputerDirectory(
       await socketImpl(join(directory, `.nod-s-${randomUUID().slice(0, 8)}`));
     } catch (error) {
       throw new Error(
-        ['ENOTSUP', 'EOPNOTSUPP'].includes(error.code)
+        ['ENOTSUP', 'EOPNOTSUPP', 'EPERM'].includes(error.code)
           ? `Nod cannot use "${directory}": this drive's format does not support the sockets the private computer needs. Choose a folder on a macOS or Linux formatted drive, such as APFS, Mac OS Extended or ext4, not exFAT, FAT, NTFS or a network share.`
           : `Nod cannot create a socket in "${directory}": ${error.message}`,
       );

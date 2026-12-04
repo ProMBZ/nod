@@ -445,10 +445,10 @@ export function GeneralPreferences({
                   <p className="field-hint">
                     Use a folder on a local or external drive with at least 20 GB free, not a
                     network share. On a Mac or Linux the drive must be formatted like APFS, Mac OS
-                    Extended or ext4. Changing it recreates your private computer and permanently
-                    deletes local assistant data, including conversations, memories, browser
-                    profiles, workspace files and saved model and app connections. Desktop app
-                    preferences remain.
+                    Extended or ext4. Changing it recreates your private computer: the files in
+                    Nod&apos;s workspace, the sign-ins in Nod&apos;s browser and tools installed in
+                    the workspace are permanently deleted. Conversations, memories, settings and
+                    connections stay.
                   </p>
                   {storageError && <Notice>{storageError}</Notice>}
                 </>

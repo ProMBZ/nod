@@ -3687,6 +3687,7 @@ async function chooseComputerDirectory(parent = setupWindow) {
   );
   const directory = await validateComputerDirectory(chosen.filePaths[0], {
     dataRoot: profileRoot,
+    platform: 'win32',
   });
   await settings.save({ computerDirectory: directory });
   return prepare({ retry: true });
@@ -4369,7 +4370,7 @@ else {
           detail:
             'This is not a move. Nod will permanently delete the existing private computer and create a new one in the ' +
             (reset ? 'default location' : 'selected folder') +
-            '. All local assistant data stored inside it will be lost, including conversations, memories, browser profiles, workspace files, the local database, and saved model and app connections. Your desktop app preferences remain. Nothing changes if you cancel.',
+            ". The files in Nod's workspace, the sign-ins and other data in Nod's browser, and tools installed in the workspace will be lost. Your conversations, memories, settings, and model and app connections stay. Nothing changes if you cancel.",
           buttons: ['Recreate private computer', 'Cancel'],
           defaultId: 1,
           cancelId: 1,

@@ -695,7 +695,11 @@ async function runningDesktop(
     startupEventFacts,
     startupErrorFacts,
     computerNames,
-    validateComputerDirectory,
+    validateComputerDirectory: (value, options) =>
+      validateComputerDirectory(value, {
+        ...options,
+        statfsImpl: async () => ({ bavail: 64 * 1024 ** 3, bsize: 1 }),
+      }),
     app: {
       on: (name, listener) => appEvents.on(name, listener),
       once: (name, listener) => appEvents.once(name, listener),

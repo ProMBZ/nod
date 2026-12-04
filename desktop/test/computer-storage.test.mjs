@@ -10,6 +10,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { syncBuiltinESMExports } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import {
@@ -52,6 +53,7 @@ test('a writable folder with enough room is accepted and leaves no probe file be
     dataRoot,
     statfsImpl: space(60),
     socketImpl: socketOk,
+    maxPathLength: 1000,
   });
   assert.equal(result.toLowerCase(), folder.toLowerCase());
 });
@@ -60,7 +62,13 @@ test('missing, file, relative, profile-internal and too-small folders are reject
   const { root, dataRoot, folder } = await sandbox(t);
   const file = join(root, 'file.txt');
   await writeFile(file, 'x');
-  const options = { dataRoot, platform: 'linux', statfsImpl: space(60), socketImpl: socketOk };
+  const options = {
+    dataRoot,
+    platform: 'linux',
+    statfsImpl: space(60),
+    socketImpl: socketOk,
+    maxPathLength: 1000,
+  };
   await assert.rejects(validateComputerDirectory(join(root, 'missing'), options), /cannot use/);
   await assert.rejects(validateComputerDirectory(file, options), /not a file/);
   await assert.rejects(validateComputerDirectory('relative', options), /absolute/);
@@ -87,18 +95,70 @@ test('Windows refuses a folder that resolves to a network share', async (t) => {
   );
 });
 
-test('Mac and Linux refuse a drive whose format cannot hold the private computer sockets', async (t) => {
+test('Mac and Linux refuse a drive or share that cannot hold the private computer sockets', async (t) => {
   const { dataRoot, folder } = await sandbox(t);
-  await assert.rejects(
-    validateComputerDirectory(folder, {
-      dataRoot,
-      platform: 'darwin',
-      statfsImpl: space(60),
-      socketImpl: async () => {
-        throw Object.assign(new Error('operation not supported'), { code: 'ENOTSUP' });
-      },
+  for (const code of ['ENOTSUP', 'EPERM']) {
+    await assert.rejects(
+      validateComputerDirectory(folder, {
+        dataRoot,
+        platform: 'linux',
+        statfsImpl: space(60),
+        maxPathLength: 1000,
+        socketImpl: async () => {
+          throw Object.assign(new Error('operation not permitted'), { code });
+        },
+      }),
+      /format does not support the sockets.*exFAT, FAT, NTFS or a network share/,
+    );
+  }
+});
+
+test(
+  'the real socket probe also hard-links the socket, as Lima does',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const { dataRoot, folder } = await sandbox(t);
+    const fs = await import('node:fs/promises');
+    const link = t.mock.method(fs.default, 'link', async () => {
+      throw Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+    });
+    syncBuiltinESMExports();
+    t.after(() => {
+      link.mock.restore();
+      syncBuiltinESMExports();
+    });
+    await assert.rejects(
+      validateComputerDirectory(folder, { dataRoot, statfsImpl: space(60), maxPathLength: 1000 }),
+      /format does not support the sockets/,
+    );
+    assert.deepEqual(
+      (await fs.readdir(folder)).filter((name) => name.startsWith('.nod-')),
+      [],
+    );
+  },
+);
+
+test('Mac and Linux refuse a folder path too long for Lima sockets', async (t) => {
+  const { dataRoot, folder } = await sandbox(t);
+  const options = { dataRoot, statfsImpl: space(60), socketImpl: socketOk };
+  for (const [platform, longest] of [
+    ['linux', 51],
+    ['darwin', 47],
+  ])
+    await assert.rejects(
+      validateComputerDirectory(folder, {
+        ...options,
+        platform,
+        realpathImpl: async () => `/${'a'.repeat(longest)}`,
+      }),
+      new RegExp(`path is too long.*at most ${longest} characters`),
+    );
+  assert.ok(
+    await validateComputerDirectory(folder, {
+      ...options,
+      platform: 'linux',
+      maxPathLength: folder.length,
     }),
-    /format does not support the sockets.*exFAT, FAT, NTFS or a network share/,
   );
 });
 
@@ -114,6 +174,7 @@ test('a new folder inside the current private computer is refused', async (t) =>
       platform: 'darwin',
       statfsImpl: space(60),
       socketImpl: socketOk,
+      maxPathLength: 1000,
     }),
     /outside the current private computer/,
   );
@@ -127,6 +188,7 @@ test('Flatpak accepts only its already granted storage roots', async (t) => {
     flatpak: true,
     statfsImpl: space(60),
     socketImpl: socketOk,
+    maxPathLength: 1000,
   };
   await assert.rejects(
     validateComputerDirectory(folder, { ...options, home: join(root, 'home') }),
