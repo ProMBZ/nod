@@ -153,11 +153,21 @@ test('Mac and Linux refuse a folder path too long for Lima sockets', async (t) =
       }),
       new RegExp(`path is too long.*at most ${longest} characters`),
     );
+  const accented = `/${'é'.repeat(30)}`;
+  assert.ok(accented.length <= 51 && Buffer.byteLength(accented) > 51);
+  await assert.rejects(
+    validateComputerDirectory(folder, {
+      ...options,
+      platform: 'linux',
+      realpathImpl: async () => accented,
+    }),
+    /path is too long.*accented or non-Latin letters/,
+  );
   assert.ok(
     await validateComputerDirectory(folder, {
       ...options,
       platform: 'linux',
-      maxPathLength: folder.length,
+      maxPathLength: Buffer.byteLength(folder),
     }),
   );
 });

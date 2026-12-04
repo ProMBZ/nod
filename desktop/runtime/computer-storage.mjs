@@ -135,9 +135,9 @@ export async function validateComputerDirectory(
       `Nod cannot access "${directory}" inside Flatpak. Choose a folder under your home directory, /media, or /run/media.`,
     );
   const longest = maxPathLength ?? (platform === 'darwin' ? 103 : 107) - LIMA_SOCKET_SUFFIX;
-  if (platform !== 'win32' && directory.length > longest)
+  if (platform !== 'win32' && Buffer.byteLength(directory) > longest)
     throw new Error(
-      `Nod cannot use "${directory}": its path is too long for the private computer's sockets. Choose a folder whose path has at most ${longest} characters.`,
+      `Nod cannot use "${directory}": its path is too long for the private computer's sockets. Choose a folder whose path has at most ${longest} characters, or fewer if it uses accented or non-Latin letters.`,
     );
 
   const probe = join(directory, `.nod-storage-check-${randomUUID()}.tmp`);
