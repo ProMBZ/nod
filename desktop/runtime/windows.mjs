@@ -18,6 +18,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
+import { validateComputerDirectory } from './computer-storage.mjs';
 import { assetHash, execute, resumableDownload, timeLeft } from './assets.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 
@@ -434,7 +435,14 @@ async function prepareWindows(options, onComputerStart, progress) {
     const archive = present ? placed : join(controlRoot, archiveName);
     const partial = present ? 0 : ((await stat(archive).catch(() => undefined))?.size ?? 0);
     const elsewhere = !existing && options.computerDirectory;
-    if (elsewhere) await mkdir(computerPath, { recursive: true });
+    if (elsewhere) {
+      await validateComputerDirectory(computerPath, {
+        dataRoot,
+        platform: 'win32',
+        statfsImpl: options.inspectDisk,
+      });
+      await mkdir(computerPath, { recursive: true });
+    }
     const free = async (path) => {
       const space = await (options.inspectDisk ?? statfs)(path);
       return {
