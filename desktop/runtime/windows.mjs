@@ -526,7 +526,11 @@ async function prepareWindows(options, onComputerStart, progress) {
             timeout: 1_200_000,
           });
         } catch (error) {
-          if (!elsewhere || error.code !== 'NOD_WSL_REQUIRED') throw error;
+          if (
+            !elsewhere ||
+            (error.code !== 'NOD_WSL_REQUIRED' && error.wslCode !== 'ERROR_DISK_FULL')
+          )
+            throw error;
           await rm(saved.computerPath, { recursive: true, force: true }).catch(() => {});
           throw Object.assign(
             new Error(
@@ -537,7 +541,7 @@ async function prepareWindows(options, onComputerStart, progress) {
               step: 'import',
               exitCode: error.exitCode,
               ...(error.wslCode && { wslCode: error.wslCode }),
-              details: error.details,
+              details: error.details ?? error.message,
             },
           );
         }

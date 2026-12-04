@@ -5112,6 +5112,16 @@ process.exit(code);
       if (failedPath) await assert.rejects(stat(failedPath), { code: 'ENOENT' });
       failedPath = (await saved()).computerPath;
     }
+    await wsl({ ready: [], registered: [], broken: 'ERROR_DISK_FULL' });
+    await assert.rejects(prepare(elsewhere), (error) => {
+      assert.equal(error.code, 'NOD_COMPUTER_STORAGE_FULL');
+      assert.equal(error.wslCode, 'ERROR_DISK_FULL');
+      assert.equal(error.step, 'import');
+      assert.match(error.details, /ERROR_DISK_FULL/);
+      return true;
+    });
+    await assert.rejects(stat(failedPath), { code: 'ENOENT' });
+    await assert.rejects(stat((await saved()).computerPath), { code: 'ENOENT' });
   },
 );
 
