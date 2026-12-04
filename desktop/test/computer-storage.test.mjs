@@ -10,7 +10,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import {
   assertComputerDirectoryAvailable,
@@ -35,12 +35,14 @@ async function sandbox(t) {
 }
 
 test('the default private-computer location is unchanged and custom folders keep each profile apart', () => {
-  const home = '/synthetic-home';
+  const home = resolve('/synthetic-home');
+  const drive = resolve('/Volumes/Fast Drive');
   const a = computerStoragePath('/profiles/a', undefined, { home });
-  assert.match(a, /^\/synthetic-home\/\.nod-desktop\/[a-f0-9]{12}$/);
-  const customA = computerStoragePath('/profiles/a', '/Volumes/Fast Drive', { home });
-  const customB = computerStoragePath('/profiles/b', '/Volumes/Fast Drive', { home });
-  assert.equal(customA, join('/Volumes/Fast Drive/.nod-desktop', a.split('/').at(-1)));
+  assert.equal(dirname(a), join(home, '.nod-desktop'));
+  assert.match(basename(a), /^[a-f0-9]{12}$/);
+  const customA = computerStoragePath('/profiles/a', drive, { home });
+  const customB = computerStoragePath('/profiles/b', drive, { home });
+  assert.equal(customA, join(drive, '.nod-desktop', basename(a)));
   assert.notEqual(customA, customB);
 });
 
@@ -67,12 +69,9 @@ test('missing, file, relative, profile-internal and too-small folders are reject
     validateComputerDirectory(folder, { ...options, statfsImpl: space(19) }),
     /at least 20 GB free/,
   );
-  assert.ok(
-    await validateComputerDirectory(folder, {
-      ...options,
-      platform: 'win32',
-      statfsImpl: space(1),
-    }),
+  await assert.rejects(
+    validateComputerDirectory(folder, { ...options, platform: 'win32', statfsImpl: space(19) }),
+    /at least 20 GB free/,
   );
 });
 

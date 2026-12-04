@@ -145,7 +145,7 @@ Setup needs room for the private computer's disk and for the files it downloads 
 
 ### Nod cannot use or reach its private-computer storage folder
 
-If Nod says it cannot reach its storage folder, reconnect the drive and select **Try again**, or choose another folder in **Settings → General → Private-computer storage**. When Nod refuses a folder you choose, the message names the reason: the folder is missing or not writable, it is inside Nod's own data, it is on a network share, or, on a Mac and Linux, it has less than 20 GB free or its drive format doesn't support sockets. On the Linux Flatpak, choose a folder under your home directory, `/media` or `/run/media`.
+If Nod says it cannot reach its storage folder, reconnect the drive and select **Try again**, or choose another folder in **Settings → General → Private-computer storage**. When Nod refuses a folder you choose, the message names the reason: the folder is missing or not writable, it is inside Nod's own data, it has less than 20 GB free, it is on a network share, or, on a Mac and Linux, its drive format doesn't support sockets. On the Linux Flatpak, choose a folder under your home directory, `/media` or `/run/media`.
 
 If Nod says a private-computer storage folder is not a normal directory, check `.nod-desktop`, your profile's folder inside it and its `nod` folder. Rename or remove the symlink or other entry, then reopen Nod.
 

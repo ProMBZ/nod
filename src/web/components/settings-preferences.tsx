@@ -443,8 +443,8 @@ export function GeneralPreferences({
                     )}
                   </div>
                   <p className="field-hint">
-                    Use a folder on a local or external drive, not a network share. On a Mac or
-                    Linux it needs at least 20 GB free on a drive formatted like APFS, Mac OS
+                    Use a folder on a local or external drive with at least 20 GB free, not a
+                    network share. On a Mac or Linux the drive must be formatted like APFS, Mac OS
                     Extended or ext4. Changing it recreates your private computer and permanently
                     deletes local assistant data, including conversations, memories, browser
                     profiles, workspace files and saved model and app connections. Desktop app

@@ -92,7 +92,7 @@ export async function validateComputerDirectory(
     platform = process.platform,
     flatpak = Boolean(process.env.FLATPAK_ID),
     currentDirectory,
-    minimumFreeBytes = platform === 'win32' ? 0 : MINIMUM_COMPUTER_STORAGE_BYTES,
+    minimumFreeBytes = MINIMUM_COMPUTER_STORAGE_BYTES,
     statfsImpl = statfs,
     realpathImpl = realpath,
     socketImpl = bindSocket,
