@@ -137,7 +137,7 @@ type DesktopWindow = Window & {
     onOpenSettings(listener: (section: DesktopSettingsSection) => void): () => void;
     onNavigate?(listener: (path: string) => void): () => void;
     openExternal(url: string): Promise<void>;
-    getPreferences(): Promise<DesktopPreferences>;
+    getPreferences(): Promise<DesktopSettings>;
     takeAppOpening?(
       consented: boolean,
       distinctId: string | null,
