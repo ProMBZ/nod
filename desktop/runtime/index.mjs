@@ -1345,6 +1345,7 @@ export async function removeComputer(options) {
   if (process.platform === 'win32') {
     const { removeWindowsComputer } = await import('./windows.mjs');
     await removeWindowsComputer(dataRoot);
+    await rm(join(dataRoot, 'desktop-runtime/state.json'), { force: true });
     return;
   }
   await assertComputerStoragePathSafe(dataRoot, options.computerDirectory);
