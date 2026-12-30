@@ -47,7 +47,7 @@ import {
 import { createAppPreferencesStore } from './app-preferences.mjs';
 import { createChromeExtensionBridge } from './chrome-extension.mjs';
 import { createComputerHelper } from './computer-helper.mjs';
-import { changeComputerDirectoryAction } from './computer-storage.mjs';
+import { registerComputerStorageFolderHandler } from './computer-storage.mjs';
 import { createComputerOverlay } from './computer-overlay.mjs';
 import { createChatReadCursorStore } from './chat-read-cursors.mjs';
 import { chromiumFetch } from './chromium-fetch.mjs';
@@ -5155,32 +5155,30 @@ else {
         allowLocalRuntime(event);
         return chooseComputerDirectory(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
       });
-      ipcMain.handle('nod:runtime:change-folder', async (event, options) => {
-        allowLocalRuntime(event);
-        return changeComputerDirectoryAction({
-          parent: BrowserWindow.fromWebContents(event.sender) ?? setupWindow,
-          options,
-          isBusy: () => lifecycle.busy,
-          isQuitting: () => quitting,
-          settings,
-          dialog,
-          profileRoot,
-          engineRoot,
-          quit,
-          app,
-          validateComputerDirectory: async (directory, validationOptions) => {
-            const { validateComputerDirectory } = await import(
-              pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'computer-storage.mjs')).href
-            );
-            return validateComputerDirectory(directory, validationOptions);
-          },
-          removeComputer: async (removeOptions) => {
-            const { removeComputer } = await import(
-              pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
-            );
-            return removeComputer(removeOptions);
-          },
-        });
+      registerComputerStorageFolderHandler({
+        ipcMain,
+        allowLocalRuntime,
+        getParent: (event) => BrowserWindow.fromWebContents(event.sender) ?? setupWindow,
+        isBusy: () => lifecycle.busy,
+        isQuitting: () => quitting,
+        settings,
+        dialog,
+        profileRoot,
+        engineRoot,
+        quit,
+        app,
+        validateComputerDirectory: async (directory, validationOptions) => {
+          const { validateComputerDirectory } = await import(
+            pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'computer-storage.mjs')).href
+          );
+          return validateComputerDirectory(directory, validationOptions);
+        },
+        removeComputer: async (removeOptions) => {
+          const { removeComputer } = await import(
+            pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
+          );
+          return removeComputer(removeOptions);
+        },
       });
       ipcMain.handle('nod:runtime:reset-computer', (event) => {
         allowLocalRuntime(event);
