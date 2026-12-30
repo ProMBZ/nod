@@ -97,19 +97,21 @@ test('Windows refuses a folder that resolves to a network share', async (t) => {
 
 test('Mac and Linux refuse a drive or share that cannot hold the private computer sockets', async (t) => {
   const { dataRoot, folder } = await sandbox(t);
-  for (const code of ['ENOTSUP', 'EPERM']) {
-    await assert.rejects(
-      validateComputerDirectory(folder, {
-        dataRoot,
-        platform: 'linux',
-        statfsImpl: space(60),
-        maxPathLength: 1000,
-        socketImpl: async () => {
-          throw Object.assign(new Error('operation not permitted'), { code });
-        },
-      }),
-      /format does not support the sockets.*exFAT, FAT, NTFS or a network share/,
-    );
+  for (const platform of ['darwin', 'linux']) {
+    for (const code of ['ENOTSUP', 'EPERM']) {
+      await assert.rejects(
+        validateComputerDirectory(folder, {
+          dataRoot,
+          platform,
+          statfsImpl: space(60),
+          maxPathLength: 1000,
+          socketImpl: async () => {
+            throw Object.assign(new Error('operation not permitted'), { code });
+          },
+        }),
+        /format does not support the sockets.*exFAT, FAT, NTFS or a network share/,
+      );
+    }
   }
 });
 
