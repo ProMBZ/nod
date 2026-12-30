@@ -1342,6 +1342,10 @@ export async function replaceComputer({ dataRoot }) {
 
 export async function removeComputer(options) {
   const dataRoot = resolve(options.dataRoot);
+  if (options.computerDirectory) {
+    await assertComputerDirectoryAvailable(options.computerDirectory, { dataRoot });
+    await assertComputerStoragePathSafe(dataRoot, options.computerDirectory);
+  }
   if (process.platform === 'win32') {
     const { removeWindowsComputer } = await import('./windows.mjs');
     await removeWindowsComputer(dataRoot);
