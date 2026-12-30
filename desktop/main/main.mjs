@@ -47,6 +47,7 @@ import {
 import { createAppPreferencesStore } from './app-preferences.mjs';
 import { createChromeExtensionBridge } from './chrome-extension.mjs';
 import { createComputerHelper } from './computer-helper.mjs';
+import { changeComputerDirectoryAction } from './computer-storage.mjs';
 import { createComputerOverlay } from './computer-overlay.mjs';
 import { createChatReadCursorStore } from './chat-read-cursors.mjs';
 import { chromiumFetch } from './chromium-fetch.mjs';
@@ -5156,60 +5157,30 @@ else {
       });
       ipcMain.handle('nod:runtime:change-folder', async (event, options) => {
         allowLocalRuntime(event);
-        if (lifecycle.busy || quitting)
-          throw new Error('Wait for the private computer to finish its current task.');
-        const parent = BrowserWindow.fromWebContents(event.sender);
-        const current = await settings.computerDirectory();
-        const reset = options?.reset === true;
-        let directory;
-        if (reset) {
-          if (!current) return null;
-        } else {
-          const chosen = await dialog.showOpenDialog(parent, {
-            title: 'Choose private-computer storage folder',
-            buttonLabel: 'Use this folder',
-            defaultPath: current,
-            properties: ['openDirectory', 'createDirectory'],
-          });
-          if (chosen.canceled || !chosen.filePaths[0] || quitting) return current ?? null;
-          const { validateComputerDirectory } = await import(
-            pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'computer-storage.mjs')).href
-          );
-          directory = await validateComputerDirectory(chosen.filePaths[0], {
-            dataRoot: profileRoot,
-            currentDirectory: current,
-          });
-          if (directory === current) return current;
-        }
-        const { response } = await dialog.showMessageBox(parent, {
-          type: 'warning',
-          message: reset
-            ? 'Recreate your private computer in the default location?'
-            : 'Recreate your private computer in this folder?',
-          detail:
-            'This is not a move. Nod will permanently delete the existing private computer and create a new one in the ' +
-            (reset ? 'default location' : 'selected folder') +
-            ". The files in Nod's workspace, the sign-ins and other data in Nod's browser, and tools installed in the workspace will be lost. Your conversations, memories, settings, and model and app connections stay. Nothing changes if you cancel.",
-          buttons: ['Recreate private computer', 'Cancel'],
-          defaultId: 1,
-          cancelId: 1,
-          noLink: true,
+        return changeComputerDirectoryAction({
+          parent: BrowserWindow.fromWebContents(event.sender) ?? setupWindow,
+          options,
+          isBusy: () => lifecycle.busy,
+          isQuitting: () => quitting,
+          settings,
+          dialog,
+          profileRoot,
+          engineRoot,
+          quit,
+          app,
+          validateComputerDirectory: async (directory, validationOptions) => {
+            const { validateComputerDirectory } = await import(
+              pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'computer-storage.mjs')).href
+            );
+            return validateComputerDirectory(directory, validationOptions);
+          },
+          removeComputer: async (removeOptions) => {
+            const { removeComputer } = await import(
+              pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
+            );
+            return removeComputer(removeOptions);
+          },
         });
-        if (response !== 0 || quitting) return current ?? null;
-        await quit(async () => {
-          const { removeComputer } = await import(
-            pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
-          );
-          await removeComputer({
-            dataRoot: profileRoot,
-            resourcesPath: engineRoot,
-            computerDirectory: current,
-          });
-          await settings.save({ computerDirectory: reset ? null : directory });
-          app.relaunch();
-          app.exit();
-        }, 'Nod could not change the private-computer storage folder.');
-        return directory ?? null;
       });
       ipcMain.handle('nod:runtime:reset-computer', (event) => {
         allowLocalRuntime(event);
