@@ -5,7 +5,7 @@ import {
   registerComputerStorageFolderHandler,
 } from '../main/computer-storage.mjs';
 
-function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, afterOpen, afterConfirm, failRevalidation = false } = {}) {
+function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, afterOpen, afterConfirm, failRevalidation = false, canonicalDirectory = null } = {}) {
   const state = { busy: false, quitting: false };
   const calls = {
     events: [],
@@ -56,7 +56,7 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, after
       if (failRevalidation && calls.validated.length > 1) {
         throw new Error('selected folder is unavailable');
       }
-      return value;
+      return canonicalDirectory ?? value;
     },
     async removeComputer(options) {
       calls.events.push('remove');
@@ -81,17 +81,18 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, after
 }
 
 test('changing the private-computer folder validates and confirms before deleting the old computer', async () => {
-  const { dependencies, calls } = harness();
+  const canonicalDirectory = '/Volumes/Canonical Computer';
+  const { dependencies, calls } = harness({ canonicalDirectory });
   const result = await changeComputerDirectoryAction(dependencies);
 
-  assert.equal(result, '/Volumes/New Computer');
+  assert.equal(result, canonicalDirectory);
   assert.deepEqual(calls.validated, [
     {
       value: '/Volumes/New Computer',
       options: { dataRoot: '/profiles/default', currentDirectory: '/Volumes/Old Computer' },
     },
     {
-      value: '/Volumes/New Computer',
+      value: canonicalDirectory,
       options: { dataRoot: '/profiles/default', currentDirectory: '/Volumes/Old Computer' },
     },
   ]);
@@ -100,7 +101,7 @@ test('changing the private-computer folder validates and confirms before deletin
     resourcesPath: '/app/engine',
     computerDirectory: '/Volumes/Old Computer',
   }]);
-  assert.deepEqual(calls.saved, [{ computerDirectory: '/Volumes/New Computer' }]);
+  assert.deepEqual(calls.saved, [{ computerDirectory: canonicalDirectory }]);
   assert.equal(calls.relaunched, 1);
   assert.equal(calls.exited, 1);
   assert.deepEqual(calls.events, ['validate', 'confirm', 'validate', 'remove', 'save', 'relaunch', 'exit']);
