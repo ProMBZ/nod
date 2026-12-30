@@ -28,6 +28,7 @@ export async function changeComputerDirectoryAction({
       properties: ['openDirectory', 'createDirectory'],
     });
     if (chosen.canceled || !chosen.filePaths[0] || isQuitting()) return current ?? null;
+    if (isBusy()) throw new Error('Wait for the private computer to finish its current task.');
     directory = await validateComputerDirectory(chosen.filePaths[0], {
       dataRoot: profileRoot,
       currentDirectory: current,
