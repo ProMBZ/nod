@@ -5,9 +5,10 @@ import {
   registerComputerStorageFolderHandler,
 } from '../main/computer-storage.mjs';
 
-function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, afterOpen, afterConfirm } = {}) {
+function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, afterOpen, afterConfirm, failRevalidation = false } = {}) {
   const state = { busy: false, quitting: false };
   const calls = {
+    events: [],
     open: 0,
     confirm: 0,
     validated: [],
@@ -21,6 +22,7 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, after
       return current;
     },
     async save(value) {
+      calls.events.push('save');
       calls.saved.push(value);
     },
   };
@@ -35,6 +37,7 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, after
       calls.confirm += 1;
       calls.confirmOptions = options;
       afterConfirm?.(state);
+      calls.events.push('confirm');
       return { response: confirm };
     },
   };
@@ -49,9 +52,14 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, after
     engineRoot: '/app/engine',
     async validateComputerDirectory(value, options) {
       calls.validated.push({ value, options });
+      calls.events.push('validate');
+      if (failRevalidation && calls.validated.length > 1) {
+        throw new Error('selected folder is unavailable');
+      }
       return value;
     },
     async removeComputer(options) {
+      calls.events.push('remove');
       calls.removed.push(options);
     },
     async quit(callback, message) {
@@ -60,9 +68,11 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, after
     },
     app: {
       relaunch() {
+        calls.events.push('relaunch');
         calls.relaunched += 1;
       },
       exit() {
+        calls.events.push('exit');
         calls.exited += 1;
       },
     },
@@ -75,10 +85,16 @@ test('changing the private-computer folder validates and confirms before deletin
   const result = await changeComputerDirectoryAction(dependencies);
 
   assert.equal(result, '/Volumes/New Computer');
-  assert.deepEqual(calls.validated, [{
-    value: '/Volumes/New Computer',
-    options: { dataRoot: '/profiles/default', currentDirectory: '/Volumes/Old Computer' },
-  }]);
+  assert.deepEqual(calls.validated, [
+    {
+      value: '/Volumes/New Computer',
+      options: { dataRoot: '/profiles/default', currentDirectory: '/Volumes/Old Computer' },
+    },
+    {
+      value: '/Volumes/New Computer',
+      options: { dataRoot: '/profiles/default', currentDirectory: '/Volumes/Old Computer' },
+    },
+  ]);
   assert.deepEqual(calls.removed, [{
     dataRoot: '/profiles/default',
     resourcesPath: '/app/engine',
@@ -87,6 +103,24 @@ test('changing the private-computer folder validates and confirms before deletin
   assert.deepEqual(calls.saved, [{ computerDirectory: '/Volumes/New Computer' }]);
   assert.equal(calls.relaunched, 1);
   assert.equal(calls.exited, 1);
+  assert.deepEqual(calls.events, ['validate', 'confirm', 'validate', 'remove', 'save', 'relaunch', 'exit']);
+});
+
+test('revalidates the selected folder after confirmation before deleting the old computer', async () => {
+  const { dependencies, calls } = harness({ failRevalidation: true });
+
+  await assert.rejects(
+    changeComputerDirectoryAction(dependencies),
+    /selected folder is unavailable/,
+  );
+
+  assert.equal(calls.validated.length, 2);
+  assert.equal(calls.confirm, 1);
+  assert.equal(calls.removed.length, 0);
+  assert.equal(calls.saved.length, 0);
+  assert.equal(calls.relaunched, 0);
+  assert.equal(calls.exited, 0);
+  assert.deepEqual(calls.events, ['validate', 'confirm', 'validate']);
 });
 
 test('cancelling the folder picker preserves the current storage setting', async () => {
