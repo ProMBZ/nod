@@ -1340,19 +1340,28 @@ export async function replaceComputer({ dataRoot }) {
   await writeState(path, { version: 1, ...saved, guest: undefined, initializing: true });
 }
 
-export async function removeProfile(options) {
+export async function removeComputer(options) {
   const dataRoot = resolve(options.dataRoot);
   if (process.platform === 'win32') {
     const { removeWindowsComputer } = await import('./windows.mjs');
     await removeWindowsComputer(dataRoot);
-    return rm(dataRoot, { recursive: true, force: true });
+    return;
   }
-  for (const folder of computerFolders(dataRoot, await readComputer(dataRoot, options.computerDirectory || homedir()))) {
+  await assertComputerStoragePathSafe(dataRoot, options.computerDirectory);
+  const home = options.computerDirectory || homedir();
+  const saved = await readComputer(dataRoot, home);
+  for (const folder of computerFolders(dataRoot, saved)) {
     await stopComputer(join(folder, 'nod'), { force: true });
     await removePath(folder);
   }
+  await rm(join(dataRoot, 'desktop-runtime/state.json'), { force: true });
+  await rmdir(computersFolder(home)).catch(() => {});
+}
+
+export async function removeProfile(options) {
+  const dataRoot = resolve(options.dataRoot);
+  await removeComputer(options);
   await removePath(dataRoot);
-  await rmdir(computersFolder(options.computerDirectory || homedir())).catch(() => {});
 }
 
 export async function stopRuntime(options) {
