@@ -400,9 +400,10 @@ export function createSettingsStore(
           value.zoomFactor = input.zoomFactor;
         }
         if (input.computerDirectory !== undefined) {
-          if (!savedFields.computerDirectory(input.computerDirectory))
+          if (input.computerDirectory !== null && !savedFields.computerDirectory(input.computerDirectory))
             throw new Error('Choose a valid private-computer storage folder.');
-          value.computerDirectory = input.computerDirectory;
+          if (input.computerDirectory === null) delete value.computerDirectory;
+          else value.computerDirectory = input.computerDirectory;
         }
         if (input.welcome !== undefined) {
           if (
