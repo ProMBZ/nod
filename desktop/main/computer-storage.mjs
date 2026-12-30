@@ -63,3 +63,19 @@ export async function changeComputerDirectoryAction({
   }, 'Nod could not change the private-computer storage folder.');
   return directory ?? null;
 }
+
+export function registerComputerStorageFolderHandler({
+  ipcMain,
+  allowLocalRuntime,
+  getParent,
+  ...dependencies
+}) {
+  ipcMain.handle('nod:runtime:change-folder', async (event, options) => {
+    allowLocalRuntime(event);
+    return changeComputerDirectoryAction({
+      ...dependencies,
+      parent: getParent(event),
+      options,
+    });
+  });
+}
