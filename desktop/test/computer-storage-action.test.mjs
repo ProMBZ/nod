@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { changeComputerDirectoryAction } from '../main/computer-storage.mjs';
+import {
+  changeComputerDirectoryAction,
+  registerComputerStorageFolderHandler,
+} from '../main/computer-storage.mjs';
 
 function harness({ current = '/Volumes/Old Computer', choose, confirm = 0 } = {}) {
   const calls = {
@@ -139,4 +142,90 @@ test('the action is blocked while the private computer is busy', async () => {
   assert.equal(calls.open, 0);
   assert.equal(calls.confirm, 0);
   assert.equal(calls.removed.length, 0);
+});
+
+
+test('the nod:runtime:change-folder IPC handler authorizes the sender and routes folder options', async () => {
+  const registered = new Map();
+  const calls = [];
+  const event = { sender: { id: 42 } };
+  const marker = '/Volumes/New Computer';
+  registerComputerStorageFolderHandler({
+    ipcMain: {
+      handle(channel, handler) {
+        registered.set(channel, handler);
+      },
+    },
+    allowLocalRuntime(value) {
+      calls.push(['authorize', value]);
+    },
+    getParent(value) {
+      calls.push(['parent', value]);
+      return 'settings-window';
+    },
+    isBusy: () => false,
+    isQuitting: () => false,
+    settings: {
+      async computerDirectory() {
+        return '/Volumes/Old Computer';
+      },
+      async save(value) {
+        calls.push(['save', value]);
+      },
+    },
+    dialog: {
+      async showOpenDialog(parent, options) {
+        calls.push(['open', parent, options]);
+        return { canceled: false, filePaths: [marker] };
+      },
+      async showMessageBox(parent, options) {
+        calls.push(['confirm', parent, options]);
+        return { response: 0 };
+      },
+    },
+    validateComputerDirectory: async (value) => value,
+    removeComputer: async (options) => {
+      calls.push(['remove', options]);
+    },
+    profileRoot: '/profiles/default',
+    engineRoot: '/app/engine',
+    async quit(callback) {
+      await callback();
+    },
+    app: {
+      relaunch() {},
+      exit() {},
+    },
+  });
+
+  const handler = registered.get('nod:runtime:change-folder');
+  assert.equal(typeof handler, 'function');
+  assert.equal(await handler(event, {}), marker);
+  assert.deepEqual(calls[0], ['authorize', event]);
+  assert.deepEqual(calls[1], ['parent', event]);
+  assert.ok(calls.some(([kind]) => kind === 'open'));
+  assert.ok(calls.some(([kind]) => kind === 'confirm'));
+  assert.ok(calls.some(([kind, options]) => kind === 'save' && options.computerDirectory === marker));
+});
+
+test('the nod:runtime:change-folder IPC handler rejects unauthorized senders before opening dialogs', async () => {
+  const registered = new Map();
+  const event = { sender: { id: 99 } };
+  registerComputerStorageFolderHandler({
+    ipcMain: { handle(channel, handler) { registered.set(channel, handler); } },
+    allowLocalRuntime() { throw new Error('This action is unavailable.'); },
+    getParent() { throw new Error('parent should not be read'); },
+    isBusy: () => false,
+    isQuitting: () => false,
+    settings: { async computerDirectory() { return '/Volumes/Old Computer'; } },
+    dialog: {
+      async showOpenDialog() { throw new Error('dialog should not open'); },
+      async showMessageBox() { throw new Error('dialog should not open'); },
+    },
+  });
+
+  await assert.rejects(
+    registered.get('nod:runtime:change-folder')(event, {}),
+    /This action is unavailable/,
+  );
 });
