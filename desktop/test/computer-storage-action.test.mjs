@@ -5,7 +5,8 @@ import {
   registerComputerStorageFolderHandler,
 } from '../main/computer-storage.mjs';
 
-function harness({ current = '/Volumes/Old Computer', choose, confirm = 0 } = {}) {
+function harness({ current = '/Volumes/Old Computer', choose, confirm = 0, afterOpen, afterConfirm } = {}) {
+  const state = { busy: false, quitting: false };
   const calls = {
     open: 0,
     confirm: 0,
@@ -27,19 +28,21 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0 } = {}
     async showOpenDialog(_parent, options) {
       calls.open += 1;
       calls.openOptions = options;
+      afterOpen?.(state);
       return choose ?? { canceled: false, filePaths: ['/Volumes/New Computer'] };
     },
     async showMessageBox(_parent, options) {
       calls.confirm += 1;
       calls.confirmOptions = options;
+      afterConfirm?.(state);
       return { response: confirm };
     },
   };
   const dependencies = {
     parent: {},
     options: {},
-    isBusy: () => false,
-    isQuitting: () => false,
+    isBusy: () => state.busy,
+    isQuitting: () => state.quitting,
     settings,
     dialog,
     profileRoot: '/profiles/default',
@@ -64,7 +67,7 @@ function harness({ current = '/Volumes/Old Computer', choose, confirm = 0 } = {}
       },
     },
   };
-  return { dependencies, calls };
+  return { dependencies, calls, state };
 }
 
 test('changing the private-computer folder validates and confirms before deleting the old computer', async () => {
@@ -228,4 +231,55 @@ test('the nod:runtime:change-folder IPC handler rejects unauthorized senders bef
     registered.get('nod:runtime:change-folder')(event, {}),
     /This action is unavailable/,
   );
+});
+
+
+test('the action aborts when shutdown starts while the folder picker is open', async () => {
+  const { dependencies, calls } = harness({
+    afterOpen(state) {
+      state.quitting = true;
+    },
+  });
+  const result = await changeComputerDirectoryAction(dependencies);
+
+  assert.equal(result, '/Volumes/Old Computer');
+  assert.equal(calls.confirm, 0);
+  assert.equal(calls.removed.length, 0);
+  assert.equal(calls.saved.length, 0);
+  assert.equal(calls.relaunched, 0);
+  assert.equal(calls.exited, 0);
+});
+
+test('the action aborts when shutdown starts while confirmation is open', async () => {
+  const { dependencies, calls } = harness({
+    afterConfirm(state) {
+      state.quitting = true;
+    },
+  });
+  const result = await changeComputerDirectoryAction(dependencies);
+
+  assert.equal(result, '/Volumes/Old Computer');
+  assert.equal(calls.confirm, 1);
+  assert.equal(calls.removed.length, 0);
+  assert.equal(calls.saved.length, 0);
+  assert.equal(calls.relaunched, 0);
+  assert.equal(calls.exited, 0);
+});
+
+test('the action aborts when another task starts while the picker is open', async () => {
+  const { dependencies, calls } = harness({
+    afterOpen(state) {
+      state.busy = true;
+    },
+  });
+
+  await assert.rejects(
+    changeComputerDirectoryAction(dependencies),
+    /finish its current task/,
+  );
+  assert.equal(calls.confirm, 0);
+  assert.equal(calls.removed.length, 0);
+  assert.equal(calls.saved.length, 0);
+  assert.equal(calls.relaunched, 0);
+  assert.equal(calls.exited, 0);
 });
