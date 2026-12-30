@@ -50,6 +50,8 @@ export async function changeComputerDirectoryAction({
     noLink: true,
   });
   if (response !== 0 || isQuitting()) return current ?? null;
+  if (isBusy()) throw new Error('Wait for the private computer to finish its current task.');
+  if (isQuitting()) return current ?? null;
 
   await quit(async () => {
     await removeComputer({
