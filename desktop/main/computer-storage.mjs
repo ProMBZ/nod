@@ -51,6 +51,12 @@ export async function changeComputerDirectoryAction({
     noLink: true,
   });
   if (response !== 0 || isQuitting()) return current ?? null;
+  if (!reset) {
+    directory = await validateComputerDirectory(directory, {
+      dataRoot: profileRoot,
+      currentDirectory: current,
+    });
+  }
   if (isBusy()) throw new Error('Wait for the private computer to finish its current task.');
   if (isQuitting()) return current ?? null;
 
